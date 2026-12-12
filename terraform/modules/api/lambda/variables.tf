@@ -352,6 +352,12 @@ variable "bedrock_gateway_url" {
   default     = ""
 }
 
+variable "foundry_base_url" {
+  description = "Microsoft Foundry endpoint that API-key inference is sent to. The credential broker then leases every key in the Bedrock slot as a Foundry API key of this endpoint, which a runtime without the same setting refuses. Empty when inference does not go to Foundry"
+  type        = string
+  default     = ""
+}
+
 variable "discussion_locks_table_name" {
   description = "DynamoDB table name for discussion creation guards / message guards / assist locks"
   type        = string

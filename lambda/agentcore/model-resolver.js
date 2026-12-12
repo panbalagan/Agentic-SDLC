@@ -54,13 +54,45 @@ const configuredAliases = (env) => {
 
 const loadAliases = (env) => ({ ...DEFAULT_ALIASES, ...configuredAliases(env) });
 
+// ── Microsoft Foundry ──
+// With FOUNDRY_BASE_URL the Claude CLI calls Foundry, where `--model` names a DEPLOYMENT. The
+// built-in targets assume deployments named after their model ids (Microsoft's and Claude
+// Code's convention); AIDLC_MODEL_ALIASES (Terraform foundry_model_deployments) names the
+// deployments a resource actually has. Kept at the same model versions as DEFAULT_ALIASES.
+const FOUNDRY_DEFAULT_DEPLOYMENTS = {
+  opus: 'claude-opus-4-6',
+  sonnet: 'claude-sonnet-4-6',
+  haiku: 'claude-haiku-4-5',
+};
+
+const onFoundry = (env = {}) => Boolean(env.FOUNDRY_BASE_URL);
+
+// A Bedrock model id (`us.anthropic.claude-sonnet-4-6`, `anthropic.claude-opus-4-6-v1`,
+// `anthropic.claude-haiku-4-5-20251001-v1:0`) as the Foundry deployment name of the same model
+// (`claude-sonnet-4-6`, …). Model pickers and saved selections still hold Bedrock ids; this
+// keeps them working on Foundry. A value that is not a Bedrock id is a deployment name already.
+const BEDROCK_ANTHROPIC_ID =
+  /^(?:[a-z]+\.)?anthropic\.(claude-[a-z0-9.-]+?)(?:-\d{8})?(?:-v\d+(?::\d+)?)?$/;
+const toFoundryDeployment = (value) => value.match(BEDROCK_ANTHROPIC_ID)?.[1] ?? value;
+
+// The Foundry deployment for each tier alias: the configured ones over the built-in targets.
+export const foundryModelAliases = ({ env = process.env } = {}) =>
+  Object.fromEntries(
+    Object.entries({ ...FOUNDRY_DEFAULT_DEPLOYMENTS, ...configuredAliases(env) }).map(
+      ([alias, target]) => [alias, toFoundryDeployment(String(target).trim())],
+    ),
+  );
+
 // Resolve a raw model value (may be an alias or a full id) to a concrete id.
 // Aliases get the region prefix; full ids and alias targets that already name where
-// they run pass through. Returns undefined for an empty input.
+// they run pass through. Returns undefined for an empty input. On Microsoft Foundry the
+// result is a deployment name instead (see above).
 export const resolveModelId = (raw, { env = process.env } = {}) => {
   if (!raw) return undefined;
   const value = String(raw).trim();
   if (!value) return undefined;
+  if (onFoundry(env))
+    return foundryModelAliases({ env })[value.toLowerCase()] ?? toFoundryDeployment(value);
   if (isFullId(value)) return value; // already a full id
   const aliases = loadAliases(env);
   const target = aliases[value.toLowerCase()];

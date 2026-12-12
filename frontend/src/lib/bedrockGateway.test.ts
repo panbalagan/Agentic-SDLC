@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { bedrockGatewayHost, bedrockKeyFieldCopy } from './bedrockGateway';
+import {
+  BEDROCK_GATEWAY_UNAVAILABLE,
+  MICROSOFT_FOUNDRY_UNAVAILABLE,
+  bedrockGatewayHost,
+  bedrockKeyFieldCopy,
+  foundryKeyFieldCopy,
+  inferenceKeyEndpoint,
+  keyEndpointUnavailableText,
+  keyFieldCopyFor,
+} from './bedrockGateway';
 
 describe('bedrockGatewayHost', () => {
   it('reduces the gateway URL to the host an allowlist and a label need', () => {
@@ -38,5 +47,31 @@ describe('bedrockKeyFieldCopy', () => {
       helpText:
         'Sent to the Bedrock gateway at gateway.example.com. Enables Claude Code; OpenCode and Codex cannot use a gateway.',
     });
+  });
+});
+
+describe('Microsoft Foundry key field', () => {
+  it('prefers Foundry over a gateway and names the Foundry host', () => {
+    const endpoint = inferenceKeyEndpoint({
+      foundryBaseUrl: 'https://contoso-ai.services.ai.azure.com/anthropic',
+    });
+    expect(endpoint).toEqual({ kind: 'foundry', host: 'contoso-ai.services.ai.azure.com' });
+    expect(keyFieldCopyFor(endpoint)).toEqual(
+      foundryKeyFieldCopy('contoso-ai.services.ai.azure.com'),
+    );
+    expect(keyFieldCopyFor(endpoint).label).toBe('Microsoft Foundry API Key');
+  });
+
+  it('keeps the gateway and plain Bedrock wording unchanged', () => {
+    expect(
+      keyFieldCopyFor(inferenceKeyEndpoint({ bedrockGatewayUrl: 'https://gateway.example.com' })),
+    ).toEqual(bedrockKeyFieldCopy('gateway.example.com'));
+    expect(keyFieldCopyFor(inferenceKeyEndpoint({}))).toEqual(bedrockKeyFieldCopy(null));
+  });
+
+  it('explains both runtime unavailable reasons', () => {
+    expect(keyEndpointUnavailableText('microsoft-foundry')).toBe(MICROSOFT_FOUNDRY_UNAVAILABLE);
+    expect(keyEndpointUnavailableText('bedrock-gateway')).toBe(BEDROCK_GATEWAY_UNAVAILABLE);
+    expect(keyEndpointUnavailableText(undefined)).toBeNull();
   });
 });

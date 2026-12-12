@@ -1636,8 +1636,10 @@ module "credential_broker_lambda" {
     CODECOMMIT_EXTERNAL_ID              = var.codecommit_external_id
     AGENT_SETTINGS_SSM_PREFIX           = "/${var.project_name}/${var.environment}"
     AGENT_CREDENTIAL_GRANT_SECRET_PARAM = var.agent_credential_grant_secret_param_name
-    # Bedrock API keys are leased as keys of this gateway (empty: of Amazon Bedrock).
+    # Bedrock API keys are leased as keys of this gateway (empty: of Amazon Bedrock), or as
+    # Microsoft Foundry API keys of FOUNDRY_BASE_URL.
     BEDROCK_GATEWAY_URL = var.bedrock_gateway_url
+    FOUNDRY_BASE_URL    = var.foundry_base_url
     }, var.enable_engine_data ? {
     ENGINE_DATA_ENABLED            = "true"
     GATEWAY_GRANT_KEY_IDS          = var.gateway_grant_key_arn

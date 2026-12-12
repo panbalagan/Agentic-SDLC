@@ -42,7 +42,7 @@ import { AgentCredentialScopeCard } from '@/components/settings/AgentCredentialS
 import type { CustomRule } from '@/services/projects';
 import { AGENT_CLIS, AGENT_CLI_METADATA, modelListSources } from '@/lib/agentCli';
 import { conversationLanguageLabel, resolveConversationLanguage } from '@/lib/conversationLanguage';
-import { BEDROCK_GATEWAY_UNAVAILABLE } from '@/lib/bedrockGateway';
+import { keyEndpointUnavailableText } from '@/lib/bedrockGateway';
 
 // Radix Select can't hold an empty-string value, so the "use the default" choice
 // carries this sentinel; it maps back to '' (cleared override) on change.
@@ -222,7 +222,8 @@ export function AgentTab({ project, canEdit, onProjectUpdated }: Props) {
     if (rt.available) return null;
     if (!rt.installed) return 'not installed';
     if (!rt.authed) return 'no credentials';
-    if (rt.unavailableReason === 'bedrock-gateway') return BEDROCK_GATEWAY_UNAVAILABLE;
+    const endpointReason = keyEndpointUnavailableText(rt.unavailableReason);
+    if (endpointReason) return endpointReason;
     return 'not available';
   };
   // The model that will actually run for the SELECTED CLI: the project override,

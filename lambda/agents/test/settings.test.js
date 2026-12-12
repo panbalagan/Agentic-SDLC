@@ -133,6 +133,38 @@ describe('Bedrock gateway', () => {
   });
 });
 
+describe('Microsoft Foundry', () => {
+  const personal = { ...event('GET'), path: '/users/me/agent-credentials' };
+  const FOUNDRY = 'https://contoso-ai.services.ai.azure.com/anthropic';
+
+  it('tells the platform and personal credential views that keys are Foundry API keys', async () => {
+    vi.stubEnv('FOUNDRY_BASE_URL', FOUNDRY);
+    ssmMock.on(GetParametersCommand).resolves({ Parameters: [] });
+
+    for (const request of [event('GET'), personal]) {
+      const response = await handler(request);
+      expect(response.statusCode).toBe(200);
+      const body = JSON.parse(response.body);
+      expect(body.foundryBaseUrl).toBe(FOUNDRY);
+      expect(body).not.toHaveProperty('bedrockGatewayUrl');
+    }
+  });
+
+  it.each([undefined, ''])(
+    'reports no Foundry endpoint when the deployment sets %j',
+    async (url) => {
+      vi.stubEnv('FOUNDRY_BASE_URL', url);
+      ssmMock.on(GetParametersCommand).resolves({ Parameters: [] });
+
+      for (const request of [event('GET'), personal]) {
+        const response = await handler(request);
+        expect(response.statusCode).toBe(200);
+        expect(JSON.parse(response.body)).not.toHaveProperty('foundryBaseUrl');
+      }
+    },
+  );
+});
+
 describe('platform PR strategy settings', () => {
   it('reads pr-per-unit and fails safely to intent-pr for an unknown value', async () => {
     ssmMock.on(GetParametersCommand).resolves({

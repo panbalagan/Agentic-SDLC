@@ -12,7 +12,7 @@
 //     pick the right materializer output generically instead of per-CLI ternaries
 //   buildInvocation({ prompt, mcpConfigPath, model, allowedTools }) ->
 //     { command, args, env, promptViaStdin }
-//   envForAuth(env) -> { ...auth env vars }   (Bedrock bearer / Kiro key)
+//   envForAuth(env) -> { ...auth env vars }   (Bedrock bearer / Foundry key / Kiro key)
 // Pure of process spawning so argv construction is unit-tested directly. Auth
 // secret loading is the caller's job (loadSecrets), kept out of argv.
 
@@ -25,10 +25,12 @@ export const IMPLEMENTED_RUNTIME_HANDLERS = Object.freeze(['agent.max-turns@v1']
 import {
   BEDROCK_BACKEND,
   BEDROCK_GATEWAY_TOKEN_ENV,
+  FOUNDRY_API_KEY_ENV,
   invocationBedrockGateway,
+  invocationFoundry,
 } from './backend-adapters.js';
 import { gatewayOnlyMcp } from '../../shared/runtime-mcp-policy.js';
-import { configuredModelAliases } from '../model-resolver.js';
+import { configuredModelAliases, foundryModelAliases } from '../model-resolver.js';
 
 export const MCP_SERVER_NAME = 'aidlc';
 // The runtime-owned entry relaying the customer MCP targets behind the Gateway.
@@ -69,8 +71,7 @@ const cliPersistenceEnvironment = (cli, env) => {
 // gateway's model list). Aliases the deployment configured are pinned for those
 // too, so they agree with the ids the model resolver hands to `--model`.
 const CLAUDE_MODEL_ALIASES = ['opus', 'sonnet', 'haiku'];
-const claudeModelPins = (env) => {
-  const aliases = configuredModelAliases({ env });
+const claudeModelPins = (env, aliases = configuredModelAliases({ env })) => {
   return Object.fromEntries(
     CLAUDE_MODEL_ALIASES.filter((alias) => aliases[alias]).map((alias) => [
       `ANTHROPIC_DEFAULT_${alias.toUpperCase()}_MODEL`,
@@ -148,6 +149,21 @@ const claudeDriver = {
     return /No conversation found with session ID/i.test(String(text ?? ''));
   },
   envForAuth(env) {
+    // Microsoft Foundry (backend-adapters.js): Claude Code's own Foundry mode with the leased
+    // key. No Bedrock variable is set, so nothing can send the key to AWS, and every tier alias
+    // is pinned to a Foundry deployment name: an unpinned alias resolves to Claude Code's
+    // built-in default, which the Foundry resource may not have deployed.
+    const foundry = invocationFoundry(env);
+    if (foundry)
+      return {
+        ...cliPersistenceEnvironment('claude', env),
+        CLAUDE_CODE_USE_FOUNDRY: '1',
+        ANTHROPIC_FOUNDRY_BASE_URL: foundry,
+        ANTHROPIC_FOUNDRY_API_KEY: env[FOUNDRY_API_KEY_ENV],
+        IS_SANDBOX: '1',
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+        ...claudeModelPins(env, foundryModelAliases({ env })),
+      };
     const region = env.BEDROCK_REGION || env.AWS_REGION || 'us-east-1';
     const out = {
       ...cliPersistenceEnvironment('claude', env),

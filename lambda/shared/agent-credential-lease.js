@@ -70,3 +70,41 @@ export const bedrockGatewayKeyLease = (lease, endpoint) =>
     ...lease,
     material: { type: BEDROCK_GATEWAY_KEY_MATERIAL, value: lease.material.value, endpoint },
   });
+
+// ── Microsoft Foundry ──
+// A deployment can send API-key inference to Claude models in Microsoft Foundry instead of
+// Amazon Bedrock (FOUNDRY_BASE_URL, Terraform foundry_base_url). It follows the Bedrock gateway
+// contract above: every key stored in the Bedrock key slot is then a Foundry API key, the
+// broker leases it as this material naming the Foundry endpoint, and a runtime refuses the
+// lease unless its own setting names the same endpoint. Only Claude Code can use it.
+export const FOUNDRY_KEY_MATERIAL = 'foundry-key';
+
+// Claude Code calls `<base>/v1/messages`; Foundry serves Claude under the `/anthropic` path of
+// the resource endpoint, e.g. https://my-resource.services.ai.azure.com/anthropic.
+const FOUNDRY_PATH = /\/anthropic$/;
+
+// The deployment's Foundry endpoint, or null. A gateway and Foundry at once would make the
+// destination of a Bedrock-slot key ambiguous, so that configuration is refused, as is an
+// invalid URL: neither reads as "no Foundry", which would send keys to AWS.
+export const foundryBaseUrl = (env = {}) => {
+  if (!env.FOUNDRY_BASE_URL) return null;
+  if (env.BEDROCK_GATEWAY_URL)
+    throw authError(
+      'AGENT_AUTH_INVALID',
+      'Configure either a Bedrock gateway or Microsoft Foundry, not both',
+    );
+  const endpoint = normalizeEndpoint(env.FOUNDRY_BASE_URL, 'Microsoft Foundry base URL');
+  if (!FOUNDRY_PATH.test(new URL(endpoint).pathname))
+    throw authError(
+      'AGENT_AUTH_INVALID',
+      'Microsoft Foundry base URL must end with /anthropic, e.g. https://<resource>.services.ai.azure.com/anthropic',
+    );
+  return endpoint;
+};
+
+// The api-key lease of a Bedrock-slot key, as a lease for the Foundry endpoint `endpoint`.
+export const foundryKeyLease = (lease, endpoint) =>
+  normalizeCredentialLease({
+    ...lease,
+    material: { type: FOUNDRY_KEY_MATERIAL, value: lease.material.value, endpoint },
+  });

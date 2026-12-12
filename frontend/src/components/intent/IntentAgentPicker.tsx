@@ -7,7 +7,7 @@ import {
   AGENT_CREDENTIAL_SOURCE_LABELS,
   modelListSources,
 } from '@/lib/agentCli';
-import { BEDROCK_GATEWAY_UNAVAILABLE } from '@/lib/bedrockGateway';
+import { keyEndpointUnavailableText } from '@/lib/bedrockGateway';
 import { CachedModelListNote } from '@/components/settings/CachedModelListNote';
 import { UnpricedModelNote } from '@/components/settings/UnpricedModelNote';
 import { Button } from '@/components/ui/button';
@@ -122,9 +122,7 @@ export function IntentAgentPicker({
                 ? 'not installed'
                 : status?.authed === false || !source
                   ? 'no credential'
-                  : status?.unavailableReason === 'bedrock-gateway'
-                    ? BEDROCK_GATEWAY_UNAVAILABLE
-                    : 'unavailable';
+                  : (keyEndpointUnavailableText(status?.unavailableReason) ?? 'unavailable');
             return (
               <label
                 key={cli}

@@ -8,8 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 
-// With a Bedrock gateway, a Claude Code run that uses a key calls only the gateway.
-const harnessDomains = (region: string, gatewayHost: string | null) => [
+// With a Bedrock gateway, a Claude Code run that uses a key calls only the gateway; with
+// Microsoft Foundry, only the Foundry resource.
+const harnessDomains = (region: string, gatewayHost: string | null, foundryHost: string | null) => [
   {
     name: 'Kiro',
     domains: ['*.kiro.dev', 'q.us-east-1.amazonaws.com', 'codewhisperer.us-east-1.amazonaws.com'],
@@ -19,6 +20,7 @@ const harnessDomains = (region: string, gatewayHost: string | null) => [
     domains: [`bedrock-runtime.${region}.amazonaws.com`, `bedrock.${region}.amazonaws.com`],
   },
   ...(gatewayHost ? [{ name: 'Claude Code with a gateway key', domains: [gatewayHost] }] : []),
+  ...(foundryHost ? [{ name: 'Claude Code with Microsoft Foundry', domains: [foundryHost] }] : []),
   {
     name: 'OpenCode',
     domains: [
@@ -66,6 +68,7 @@ export function AgentSandboxingCard() {
   const [conflict, setConflict] = useState(false);
   const [bedrockRegion, setBedrockRegion] = useState<string | null>(null);
   const [gatewayHost, setGatewayHost] = useState<string | null>(null);
+  const [foundryHost, setFoundryHost] = useState<string | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const help = useRef<HTMLDetailsElement>(null);
   const current = useRef(settings);
@@ -85,6 +88,7 @@ export function AgentSandboxingCard() {
       setSettings(result);
       setBedrockRegion(response.bedrockRegion ?? null);
       setGatewayHost(bedrockGatewayHost(response.bedrockGatewayUrl));
+      setFoundryHost(bedrockGatewayHost(response.foundryBaseUrl));
       setText(format(result.draft ?? result.applied?.settings ?? result.defaultSettings));
       setEditorError(null);
       setConflict(false);
@@ -367,31 +371,33 @@ export function AgentSandboxingCard() {
                     access for your harnesses.
                   </p>
                   <div className="grid min-w-0 gap-3 md:grid-cols-2">
-                    {harnessDomains(bedrockRegion ?? '<bedrock_region>', gatewayHost).map(
-                      ({ name, domains }) => {
-                        const example = `"allowedDomains": ${JSON.stringify(domains, null, 2)}`;
-                        return (
-                          <div key={name} className="min-w-0 overflow-hidden rounded-md border">
-                            <div className="flex items-center justify-between gap-2 border-b bg-muted/30 px-3 py-1">
-                              <span className="font-medium text-foreground">{name}</span>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                aria-label={`Copy ${name} allowedDomains`}
-                                onClick={() => void copyExample(example)}
-                              >
-                                <Copy className="mr-1 h-3 w-3" aria-hidden="true" />
-                                Copy
-                              </Button>
-                            </div>
-                            <pre className="whitespace-pre-wrap break-all p-3 font-mono text-[11px] leading-5 text-foreground">
-                              <code className="select-text">{example}</code>
-                            </pre>
+                    {harnessDomains(
+                      bedrockRegion ?? '<bedrock_region>',
+                      gatewayHost,
+                      foundryHost,
+                    ).map(({ name, domains }) => {
+                      const example = `"allowedDomains": ${JSON.stringify(domains, null, 2)}`;
+                      return (
+                        <div key={name} className="min-w-0 overflow-hidden rounded-md border">
+                          <div className="flex items-center justify-between gap-2 border-b bg-muted/30 px-3 py-1">
+                            <span className="font-medium text-foreground">{name}</span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Copy ${name} allowedDomains`}
+                              onClick={() => void copyExample(example)}
+                            >
+                              <Copy className="mr-1 h-3 w-3" aria-hidden="true" />
+                              Copy
+                            </Button>
                           </div>
-                        );
-                      },
-                    )}
+                          <pre className="whitespace-pre-wrap break-all p-3 font-mono text-[11px] leading-5 text-foreground">
+                            <code className="select-text">{example}</code>
+                          </pre>
+                        </div>
+                      );
+                    })}
                   </div>
                   {!bedrockRegion && (
                     <p>

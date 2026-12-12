@@ -19,7 +19,7 @@
 // so the command is unit-tested without a real kiro-cli.
 
 import { SUPPORTED_CLIS, buildKiroListModels, parseKiroModels } from '../cli/drivers.js';
-import { blockedByBedrockGateway } from '../cli/backend-adapters.js';
+import { keyEndpointBlock } from '../cli/backend-adapters.js';
 import { discoverInstalledClis as defaultDiscover } from '../cli/discover.js';
 import { captureChild as defaultCapture } from '../cli/spawn.js';
 import { nativeWorkspaceAvailable as defaultNativeWorkspaceAvailable } from '../native-workspace.js';
@@ -75,7 +75,8 @@ export const capabilities = async (_payload, deps = {}) => {
   // Per-CLI availability: installed AND authed. The UI uses `available` to gate
   // selection (running an un-authed CLI just fails), and surfaces `installed` /
   // `authed` so it can explain WHY a CLI is unavailable. A CLI whose key belongs
-  // to a Bedrock gateway it cannot reach is authed but not available, and says so.
+  // to a Bedrock gateway or to Microsoft Foundry it cannot reach is authed but not
+  // available, and says which (`bedrock-gateway` / `microsoft-foundry`).
   // A CLI whose installed check failed cannot be run by this invocation either,
   // but `checkFailed` marks its entry as no statement about the image, so the
   // control plane does not keep it as one.
@@ -84,13 +85,13 @@ export const capabilities = async (_payload, deps = {}) => {
     const isInstalled = installed.includes(cli);
     const provider = credentialProviderForCli(cli);
     const isAuthed = provider ? authenticatedProviders.includes(provider) : true;
-    const gatewayBlocked = isAuthed && blockedByBedrockGateway(cli, env);
+    const endpointBlock = isAuthed ? keyEndpointBlock(cli, env) : null;
     return {
       cli,
       installed: isInstalled,
       authed: isAuthed,
-      available: isInstalled && isAuthed && !gatewayBlocked,
-      ...(gatewayBlocked ? { unavailableReason: 'bedrock-gateway' } : {}),
+      available: isInstalled && isAuthed && !endpointBlock,
+      ...(endpointBlock ? { unavailableReason: endpointBlock } : {}),
       ...(checkFailed(cli) ? { checkFailed: true } : {}),
     };
   });
