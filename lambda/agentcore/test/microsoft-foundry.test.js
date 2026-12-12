@@ -257,7 +257,8 @@ describe('Microsoft Foundry CLI environments', () => {
 });
 
 describe('Microsoft Foundry model names', () => {
-  const env = { FOUNDRY_BASE_URL: FOUNDRY };
+  // The prepared environment of an invocation that leased a Foundry key.
+  const env = { FOUNDRY_BASE_URL: FOUNDRY, AIDLC_FOUNDRY_API_KEY: KEY };
 
   it('resolves tier aliases to deployment names', () => {
     expect(resolveModelId('opus', { env })).toBe('claude-opus-4-6');
@@ -296,6 +297,17 @@ describe('Microsoft Foundry model names', () => {
     expect(resolveModelId('sonnet', { env: { AWS_REGION: 'eu-central-1' } })).toBe(
       'eu.anthropic.claude-sonnet-4-6',
     );
+  });
+
+  it('keeps Bedrock ids for an invocation without a Foundry key, such as IAM mode', () => {
+    // Same deployment (FOUNDRY_BASE_URL set), but this run calls Amazon Bedrock.
+    const iam = { FOUNDRY_BASE_URL: FOUNDRY, BEDROCK_REGION: 'eu-central-1' };
+    expect(resolveModelId('sonnet', { env: iam })).toBe('eu.anthropic.claude-sonnet-4-6');
+    expect(resolveModelId('us.anthropic.claude-opus-4-6-v1', { env: iam })).toBe(
+      'us.anthropic.claude-opus-4-6-v1',
+    );
+    expect(claudeDriver.envForAuth(iam)).toMatchObject({ CLAUDE_CODE_USE_BEDROCK: '1' });
+    expect(claudeDriver.envForAuth(iam).CLAUDE_CODE_USE_FOUNDRY).toBeUndefined();
   });
 });
 

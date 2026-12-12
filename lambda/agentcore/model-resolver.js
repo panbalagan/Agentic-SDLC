@@ -17,6 +17,8 @@
 // passes through untouched. The alias table is overridable via AIDLC_MODEL_ALIASES
 // (JSON) so it isn't a hard version lock.
 
+import { invocationFoundry } from './cli/backend-adapters.js';
+
 const DEFAULT_ALIASES = {
   opus: 'anthropic.claude-opus-4-6-v1',
   sonnet: 'anthropic.claude-sonnet-4-6',
@@ -55,7 +57,11 @@ const configuredAliases = (env) => {
 const loadAliases = (env) => ({ ...DEFAULT_ALIASES, ...configuredAliases(env) });
 
 // ── Microsoft Foundry ──
-// With FOUNDRY_BASE_URL the Claude CLI calls Foundry, where `--model` names a DEPLOYMENT. The
+// An invocation that carries a Foundry key (backend-adapters.js invocationFoundry: a leased
+// foundry-key and FOUNDRY_BASE_URL) runs the Claude CLI against Foundry, where `--model` names a
+// DEPLOYMENT. Invocations without one, such as IAM mode on the same deployment, keep calling
+// Amazon Bedrock and keep Bedrock ids, which is why this reads the invocation's prepared
+// environment and not the deployment setting alone. The
 // built-in targets assume deployments named after their model ids (Microsoft's and Claude
 // Code's convention); AIDLC_MODEL_ALIASES (Terraform foundry_model_deployments) names the
 // deployments a resource actually has. Kept at the same model versions as DEFAULT_ALIASES.
@@ -65,7 +71,7 @@ const FOUNDRY_DEFAULT_DEPLOYMENTS = {
   haiku: 'claude-haiku-4-5',
 };
 
-const onFoundry = (env = {}) => Boolean(env.FOUNDRY_BASE_URL);
+const onFoundry = (env = {}) => Boolean(invocationFoundry(env));
 
 // A Bedrock model id (`us.anthropic.claude-sonnet-4-6`, `anthropic.claude-opus-4-6-v1`,
 // `anthropic.claude-haiku-4-5-20251001-v1:0`) as the Foundry deployment name of the same model

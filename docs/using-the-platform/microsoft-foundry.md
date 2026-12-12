@@ -49,7 +49,7 @@ The endpoint is `https://<resource>.services.ai.azure.com/anthropic`.
 
 ## Model names
 
-`--model` names a Foundry deployment. The runtime resolves the configured model chain as follows:
+On a run that uses a Foundry key, `--model` names a Foundry deployment. Runs in IAM mode on the same deployment call Amazon Bedrock and keep Bedrock model IDs. For Foundry runs, the runtime resolves the configured model chain as follows:
 
 - `opus`, `sonnet` and `haiku` resolve to `foundry_model_deployments`, or to `claude-opus-4-6`, `claude-sonnet-4-6` and `claude-haiku-4-5` when unset. All three are also pinned in Claude Code (`ANTHROPIC_DEFAULT_*_MODEL`) for its subagents and background calls.
 - A saved Bedrock model ID, such as `us.anthropic.claude-sonnet-4-6` or `anthropic.claude-opus-4-6-v1`, resolves to the deployment named after the same model, here `claude-sonnet-4-6` and `claude-opus-4-6`. Model pickers on a deployment hosted on AWS still list Bedrock models; this keeps their selections usable.
