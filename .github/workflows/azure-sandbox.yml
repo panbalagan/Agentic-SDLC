@@ -73,8 +73,11 @@ jobs:
           terraform_version: '1.15.0'
           terraform_wrapper: false
 
+      # State lives in the storage account from the setup script. The backend block is written
+      # here rather than committed, so validation and laptop use keep working without it.
       - name: Terraform init
         run: |
+          printf 'terraform {\n  backend "azurerm" {}\n}\n' > backend.tf
           terraform init \
             -backend-config="resource_group_name=${STATE_RESOURCE_GROUP}" \
             -backend-config="storage_account_name=${STATE_STORAGE_ACCOUNT}" \

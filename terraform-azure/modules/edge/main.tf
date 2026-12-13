@@ -26,6 +26,12 @@ variable "origins" {
   })
 }
 
+variable "enabled" {
+  description = "Create Front Door. False creates nothing and returns null outputs."
+  type        = bool
+  default     = true
+}
+
 variable "tags" {
   type = map(string)
 }
@@ -60,6 +66,7 @@ locals {
 }
 
 resource "azurerm_cdn_frontdoor_profile" "this" {
+  count               = var.enabled ? 1 : 0
   name                = "${var.name_prefix}-afd"
   resource_group_name = var.resource_group_name
   sku_name            = "Premium_AzureFrontDoor"
@@ -67,15 +74,16 @@ resource "azurerm_cdn_frontdoor_profile" "this" {
 }
 
 resource "azurerm_cdn_frontdoor_endpoint" "this" {
+  count                    = var.enabled ? 1 : 0
   name                     = "${var.name_prefix}-app"
-  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this[0].id
   tags                     = var.tags
 }
 
 resource "azurerm_cdn_frontdoor_origin_group" "this" {
-  for_each                 = local.routes
+  for_each                 = var.enabled ? local.routes : {}
   name                     = each.key
-  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this[0].id
   session_affinity_enabled = false
 
   load_balancing {
@@ -92,7 +100,7 @@ resource "azurerm_cdn_frontdoor_origin_group" "this" {
 }
 
 resource "azurerm_cdn_frontdoor_origin" "this" {
-  for_each                       = local.routes
+  for_each                       = var.enabled ? local.routes : {}
   name                           = each.key
   cdn_frontdoor_origin_group_id  = azurerm_cdn_frontdoor_origin_group.this[each.key].id
   enabled                        = true
@@ -106,9 +114,9 @@ resource "azurerm_cdn_frontdoor_origin" "this" {
 }
 
 resource "azurerm_cdn_frontdoor_route" "this" {
-  for_each                      = local.routes
+  for_each                      = var.enabled ? local.routes : {}
   name                          = each.key
-  cdn_frontdoor_endpoint_id     = azurerm_cdn_frontdoor_endpoint.this.id
+  cdn_frontdoor_endpoint_id     = azurerm_cdn_frontdoor_endpoint.this[0].id
   cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.this[each.key].id
   cdn_frontdoor_origin_ids      = [azurerm_cdn_frontdoor_origin.this[each.key].id]
 
@@ -129,9 +137,10 @@ resource "azurerm_cdn_frontdoor_route" "this" {
 }
 
 resource "azurerm_cdn_frontdoor_firewall_policy" "this" {
+  count               = var.enabled ? 1 : 0
   name                = replace("${var.name_prefix}waf", "-", "")
   resource_group_name = var.resource_group_name
-  sku_name            = azurerm_cdn_frontdoor_profile.this.sku_name
+  sku_name            = azurerm_cdn_frontdoor_profile.this[0].sku_name
   enabled             = true
   mode                = "Prevention"
 
@@ -151,16 +160,17 @@ resource "azurerm_cdn_frontdoor_firewall_policy" "this" {
 }
 
 resource "azurerm_cdn_frontdoor_security_policy" "this" {
+  count                    = var.enabled ? 1 : 0
   name                     = "${var.name_prefix}-waf"
-  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this[0].id
 
   security_policies {
     firewall {
-      cdn_frontdoor_firewall_policy_id = azurerm_cdn_frontdoor_firewall_policy.this.id
+      cdn_frontdoor_firewall_policy_id = azurerm_cdn_frontdoor_firewall_policy.this[0].id
 
       association {
         domain {
-          cdn_frontdoor_domain_id = azurerm_cdn_frontdoor_endpoint.this.id
+          cdn_frontdoor_domain_id = azurerm_cdn_frontdoor_endpoint.this[0].id
         }
         patterns_to_match = ["/*"]
       }
@@ -169,10 +179,10 @@ resource "azurerm_cdn_frontdoor_security_policy" "this" {
 }
 
 output "endpoint_host_name" {
-  value = azurerm_cdn_frontdoor_endpoint.this.host_name
+  value = one(azurerm_cdn_frontdoor_endpoint.this[*].host_name)
 }
 
 output "profile_resource_guid" {
   description = "Front Door ID that origins check in the X-Azure-FDID header."
-  value       = azurerm_cdn_frontdoor_profile.this.resource_guid
+  value       = one(azurerm_cdn_frontdoor_profile.this[*].resource_guid)
 }

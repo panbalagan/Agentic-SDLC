@@ -95,3 +95,4 @@ scripts/__pycache__/
 scripts/test/__pycache__/
 terraform-azure/environments/*.tfvars
 !terraform-azure/environments/*.tfvars.example
+terraform-azure/backend.tf

@@ -47,7 +47,7 @@ output "nat_egress_public_ip" {
 
 output "front_door_id" {
   description = "Value of the X-Azure-FDID header that origins should require. Null in sandbox mode."
-  value       = one(module.edge[*].profile_resource_guid)
+  value       = module.edge.profile_resource_guid
 }
 
 output "yjs_url" {

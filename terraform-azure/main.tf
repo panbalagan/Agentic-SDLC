@@ -55,7 +55,7 @@ locals {
   workloads = concat(keys(local.function_apps), ["yjs", "agents"])
 
   # The public host users reach: Front Door, absent in sandbox mode.
-  app_host = one(module.edge[*].endpoint_host_name)
+  app_host = module.edge.endpoint_host_name
 }
 
 resource "azurerm_resource_group" "this" {
@@ -163,7 +163,10 @@ module "compute" {
 
 module "edge" {
   source = "./modules/edge"
-  count  = var.sandbox ? 0 : 1
+
+  # Off in sandbox mode. Switched inside the module, not with count, so that other modules can
+  # read the endpoint host name without depending on the whole module (which depends on them).
+  enabled = !var.sandbox
 
   name_prefix         = local.name_prefix
   resource_group_name = azurerm_resource_group.this.name

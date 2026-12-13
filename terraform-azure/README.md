@@ -29,14 +29,21 @@ Prerequisites:
 ```bash
 cd terraform-azure
 cp environments/dev.tfvars.example environments/dev.tfvars   # fill in
+terraform init
+terraform plan  -var-file=environments/dev.tfvars -out=dev.plan
+terraform apply dev.plan
+```
+
+That keeps Terraform state on your machine. To share state through a storage account instead, as the sandbox workflow does, initialize with a backend:
+
+```bash
+printf 'terraform {\n  backend "azurerm" {}\n}\n' > backend.tf   # git-ignored
 terraform init \
   -backend-config="resource_group_name=<state resource group>" \
   -backend-config="storage_account_name=<state storage account>" \
   -backend-config="container_name=tfstate" \
   -backend-config="key=dev.tfstate" \
   -backend-config="use_azuread_auth=true"
-terraform plan  -var-file=environments/dev.tfvars -out=dev.plan
-terraform apply dev.plan
 ```
 
 `deployer_ip_ranges` must contain the public IP of the machine that runs Terraform. Key Vault and the data storage account deny other public traffic, and Terraform writes the grant key, the graph key and the blob containers through their data planes.

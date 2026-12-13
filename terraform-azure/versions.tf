@@ -2,9 +2,8 @@ terraform {
   # Cross-variable validation and provider-defined functions.
   required_version = ">= 1.9"
 
-  # Remote state in an Azure storage account (see bootstrap/sandbox-setup.sh). Pass its
-  # names with -backend-config at init; `terraform init -backend=false` skips it for validate.
-  backend "azurerm" {}
+  # State: local by default. The Azure Sandbox workflow adds an azurerm backend at run time
+  # (see README.md); add the same backend.tf to keep shared state from a laptop.
 
   required_providers {
     azurerm = {
