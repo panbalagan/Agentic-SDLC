@@ -31,6 +31,12 @@ variable "location" {
   default     = "eastus"
 }
 
+variable "sandbox" {
+  description = "Cheap, disposable test deployment: no Front Door (call the function apps and container apps on their own URLs), Web PubSub Free, Container Registry Basic, Yjs scaled to zero, Key Vault without purge protection, and Key Vault and data storage open to public networks (still Entra ID only, no keys) so CI runners can write to them. Never use for real data."
+  type        = bool
+  default     = false
+}
+
 variable "tags" {
   description = "Tags added to every resource."
   type        = map(string)

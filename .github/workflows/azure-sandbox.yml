@@ -1,0 +1,120 @@
+name: Azure Sandbox
+
+# Deploys terraform-azure/ in sandbox mode to the subscription configured in the repository
+# variables (see terraform-azure/README.md, "Sandbox deployments"). Run it from the Actions
+# tab: plan shows what would change, apply plans and applies, destroy removes everything.
+# Azure sign-in uses OpenID Connect: no Azure secret is stored in GitHub.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'plan, apply (plan and apply) or destroy'
+        type: choice
+        options:
+          - plan
+          - apply
+          - destroy
+        default: plan
+
+permissions:
+  contents: read
+  id-token: write
+
+# One run at a time against the same state.
+concurrency:
+  group: azure-sandbox
+  cancel-in-progress: false
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # The federated credential trusts only this environment; add required reviewers to it in
+    # Settings > Environments to gate apply and destroy.
+    environment: azure-sandbox
+    defaults:
+      run:
+        working-directory: terraform-azure
+    env:
+      ACTION: ${{ inputs.action }}
+      ARM_USE_OIDC: 'true'
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      STATE_RESOURCE_GROUP: ${{ vars.AZURE_STATE_RESOURCE_GROUP }}
+      STATE_STORAGE_ACCOUNT: ${{ vars.AZURE_STATE_STORAGE_ACCOUNT }}
+      TF_IN_AUTOMATION: 'true'
+      TF_INPUT: 'false'
+      TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_location: ${{ vars.AZURE_LOCATION }}
+      TF_VAR_environment: sbx
+      TF_VAR_sandbox: 'true'
+      TF_VAR_create_entra_app: ${{ vars.AZURE_CREATE_ENTRA_APP || 'false' }}
+      TF_VAR_foundry_base_url: ${{ vars.FOUNDRY_BASE_URL }}
+    steps:
+      - name: Check repository variables
+        run: |
+          missing=0
+          for name in ARM_CLIENT_ID ARM_TENANT_ID ARM_SUBSCRIPTION_ID STATE_RESOURCE_GROUP STATE_STORAGE_ACCOUNT TF_VAR_location; do
+            if [ -z "${!name}" ]; then
+              echo "::error::${name} is empty. Run terraform-azure/bootstrap/sandbox-setup.sh and set the repository variables it prints."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: '1.15.0'
+          terraform_wrapper: false
+
+      - name: Terraform init
+        run: |
+          terraform init \
+            -backend-config="resource_group_name=${STATE_RESOURCE_GROUP}" \
+            -backend-config="storage_account_name=${STATE_STORAGE_ACCOUNT}" \
+            -backend-config="container_name=tfstate" \
+            -backend-config="key=sandbox.tfstate" \
+            -backend-config="use_azuread_auth=true" \
+            -backend-config="use_oidc=true"
+
+      - name: Terraform plan
+        if: inputs.action != 'destroy'
+        run: |
+          set -o pipefail
+          terraform plan -out=tfplan -no-color | tee plan.txt
+          {
+            echo "## Terraform plan (sandbox)"
+            echo
+            grep -E '^(Plan:|No changes)' plan.txt || echo "No summary line found; see the job log."
+            echo
+            echo '<details><summary>Resources</summary>'
+            echo
+            echo '```'
+            grep -E '^  # ' plan.txt | head -300
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Terraform apply
+        if: inputs.action == 'apply'
+        run: |
+          terraform apply -auto-approve -no-color tfplan
+          {
+            echo "## Outputs"
+            echo
+            echo '```json'
+            terraform output -json | jq 'with_entries(select(.value.sensitive | not) | .value = .value.value)'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Terraform destroy
+        if: inputs.action == 'destroy'
+        run: |
+          terraform destroy -auto-approve -no-color
+          echo "## Sandbox destroyed" >> "$GITHUB_STEP_SUMMARY"

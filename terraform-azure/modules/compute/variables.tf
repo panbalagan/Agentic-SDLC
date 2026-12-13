@@ -141,6 +141,11 @@ variable "durable_task_scheduler_api_version" {
   type = string
 }
 
+variable "sandbox" {
+  description = "Container Registry Basic and the Yjs app scaled to zero, for disposable test deployments."
+  type        = bool
+}
+
 variable "tags" {
   type = map(string)
 }

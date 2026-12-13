@@ -18,6 +18,11 @@ variable "resource_group_name" {
   type = string
 }
 
+variable "sandbox" {
+  description = "Free tier (one unit, 20 connections, no SLA) for disposable test deployments."
+  type        = bool
+}
+
 variable "event_handler_url" {
   type      = string
   sensitive = true
@@ -31,7 +36,7 @@ resource "azurerm_web_pubsub" "this" {
   name                = "${var.name_prefix}-wps"
   location            = var.location
   resource_group_name = var.resource_group_name
-  sku                 = "Standard_S1"
+  sku                 = var.sandbox ? "Free_F1" : "Standard_S1"
   capacity            = 1
 
   # Entra ID only: no access keys.

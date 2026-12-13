@@ -46,7 +46,7 @@ resource "azurerm_container_registry" "this" {
   name                = substr("${local.compact}acr", 0, 50)
   location            = var.location
   resource_group_name = var.resource_group_name
-  sku                 = "Standard"
+  sku                 = var.sandbox ? "Basic" : "Standard"
   admin_enabled       = false
   tags                = var.tags
 }
@@ -110,7 +110,7 @@ resource "azurerm_container_app" "yjs" {
   }
 
   template {
-    min_replicas = 1
+    min_replicas = var.sandbox ? 0 : 1
     max_replicas = 1
 
     container {

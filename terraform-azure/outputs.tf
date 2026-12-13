@@ -1,6 +1,6 @@
 output "app_url" {
-  description = "The platform's single public URL (Front Door)."
-  value       = "https://${module.edge.endpoint_host_name}"
+  description = "The platform's single public URL (Front Door). Null in sandbox mode, which has no Front Door."
+  value       = local.app_host == null ? null : "https://${local.app_host}"
 }
 
 output "resource_group_name" {
@@ -46,6 +46,11 @@ output "nat_egress_public_ip" {
 }
 
 output "front_door_id" {
-  description = "Value of the X-Azure-FDID header that origins should require."
-  value       = module.edge.profile_resource_guid
+  description = "Value of the X-Azure-FDID header that origins should require. Null in sandbox mode."
+  value       = one(module.edge[*].profile_resource_guid)
+}
+
+output "yjs_url" {
+  description = "Yjs server URL. In sandbox mode, test against this and the function app host names directly."
+  value       = "https://${module.compute.yjs_fqdn}"
 }

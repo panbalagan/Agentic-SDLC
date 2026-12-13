@@ -29,7 +29,12 @@ Prerequisites:
 ```bash
 cd terraform-azure
 cp environments/dev.tfvars.example environments/dev.tfvars   # fill in
-terraform init
+terraform init \
+  -backend-config="resource_group_name=<state resource group>" \
+  -backend-config="storage_account_name=<state storage account>" \
+  -backend-config="container_name=tfstate" \
+  -backend-config="key=dev.tfstate" \
+  -backend-config="use_azuread_auth=true"
 terraform plan  -var-file=environments/dev.tfvars -out=dev.plan
 terraform apply dev.plan
 ```
@@ -41,6 +46,26 @@ After the first apply:
 1. Assign the `platform-admin` app role to an Entra group in **Enterprise applications → aidlc-…-ai-dlc → Users and groups**.
 2. Push the agent runtime and Yjs images to the registry output as `container_registry`, then set `agent_runtime_image` and `yjs_image`.
 3. Save the Microsoft Foundry API key through the platform's agent credential settings (phase 2), never in Terraform.
+
+## Sandbox deployments from GitHub Actions
+
+The **Azure Sandbox** workflow (`.github/workflows/azure-sandbox.yml`) deploys this stack with `sandbox = true` into a test subscription, so the Azure services can be tried for little money and removed again.
+
+Sandbox mode leaves out Front Door, whose base fee is the largest idle cost, and calls the function apps and the Yjs app on their own URLs (output `function_apps`, `yjs_url`). It also uses Web PubSub Free and Container Registry Basic, and scales the Yjs app to zero. Key Vault and data storage accept public networks so that CI runners can write to them; they still require Entra ID, and shared keys stay disabled. Never put real data in a sandbox.
+
+**One-time setup** (about five minutes). Run this in [Azure Cloud Shell](https://shell.azure.com) (Bash) or anywhere with the Azure CLI, signed in as someone who can create app registrations and assign Owner on the subscription:
+
+```bash
+git clone https://github.com/panbalagan/Agentic-SDLC.git && cd Agentic-SDLC
+git checkout azure/phase-1
+terraform-azure/bootstrap/sandbox-setup.sh <subscription-id> <region> panbalagan/Agentic-SDLC
+```
+
+The script registers the resource providers, creates a state storage account, and creates an Entra app that GitHub Actions signs in as through OpenID Connect. That app is trusted only for jobs in the repository's `azure-sandbox` environment and holds no client secret. The script grants it Owner on the subscription, because Terraform creates role assignments. It warns if the region lacks session pools or Flex Consumption. Last, it sets the repository variables the workflow reads (`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_LOCATION`, `AZURE_STATE_RESOURCE_GROUP`, `AZURE_STATE_STORAGE_ACCOUNT`) when the GitHub CLI is signed in, and prints them otherwise.
+
+**Run it.** In **Actions → Azure Sandbox → Run workflow**, pick `plan`, then `apply`. The job summary shows the plan and, after apply, the outputs. Pick `destroy` when you are done. To require an approval before each run, add reviewers to the `azure-sandbox` environment in **Settings → Environments**.
+
+**Optional variables:** `FOUNDRY_BASE_URL` sets the agents' Foundry endpoint. `AZURE_CREATE_ENTRA_APP = true` creates the platform's Entra app too; the sandbox identity then also needs the Microsoft Graph application permission `Application.ReadWrite.OwnedBy` with admin consent.
 
 ## Validation status
 
@@ -64,4 +89,3 @@ After the first apply:
 | Easy Auth (Entra) on the broker function for calls from the session pool         | 3     |
 | Azure Files for native workspace storage                                         | 3     |
 | Provisioned autoscale throughput and multi-region Cosmos DB for production       | 5     |
-| Remote state backend (Storage account with a state container)                    | 5     |

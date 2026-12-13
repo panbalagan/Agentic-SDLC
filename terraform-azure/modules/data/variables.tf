@@ -23,6 +23,11 @@ variable "serverless" {
   type = bool
 }
 
+variable "sandbox" {
+  description = "Open Key Vault and data storage to public networks (Entra ID still required) and drop purge protection, for disposable CI-driven test deployments."
+  type        = bool
+}
+
 variable "deployer_ip_ranges" {
   type = list(string)
 }

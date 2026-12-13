@@ -2,6 +2,10 @@ terraform {
   # Cross-variable validation and provider-defined functions.
   required_version = ">= 1.9"
 
+  # Remote state in an Azure storage account (see bootstrap/sandbox-setup.sh). Pass its
+  # names with -backend-config at init; `terraform init -backend=false` skips it for validate.
+  backend "azurerm" {}
+
   required_providers {
     azurerm = {
       source = "hashicorp/azurerm"
@@ -19,6 +23,10 @@ terraform {
     random = {
       source  = "hashicorp/random"
       version = "~> 3.6"
+    }
+    time = {
+      source  = "hashicorp/time"
+      version = "~> 0.12"
     }
   }
 }

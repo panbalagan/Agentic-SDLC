@@ -164,7 +164,8 @@ resource "azurerm_storage_account" "data" {
   public_network_access_enabled   = true
 
   network_rules {
-    default_action = "Deny"
+    # Sandbox: CI runners have changing IPs. Shared keys stay disabled either way.
+    default_action = var.sandbox ? "Allow" : "Deny"
     bypass         = ["AzureServices"]
     ip_rules       = var.deployer_ip_ranges
   }
@@ -233,12 +234,12 @@ resource "azurerm_key_vault" "this" {
   tenant_id                     = data.azurerm_client_config.current.tenant_id
   sku_name                      = "standard"
   rbac_authorization_enabled    = true
-  purge_protection_enabled      = true
-  soft_delete_retention_days    = 30
+  purge_protection_enabled      = !var.sandbox
+  soft_delete_retention_days    = var.sandbox ? 7 : 30
   public_network_access_enabled = true
 
   network_acls {
-    default_action = "Deny"
+    default_action = var.sandbox ? "Allow" : "Deny"
     bypass         = "AzureServices"
     ip_rules       = var.deployer_ip_ranges
   }
@@ -259,6 +260,13 @@ resource "azurerm_role_assignment" "deployer_secrets" {
   principal_id         = data.azurerm_client_config.current.object_id
 }
 
+# Azure RBAC takes up to a few minutes to apply; writing the key straight after the grant
+# fails with 403 on a fresh vault.
+resource "time_sleep" "deployer_rbac" {
+  create_duration = "90s"
+  depends_on      = [azurerm_role_assignment.deployer_crypto, azurerm_role_assignment.deployer_secrets]
+}
+
 # The ES256 key that signs runtime grants (the KMS key of the AWS deployment). Only the
 # orchestrator, discussions and intents identities may sign with it (root rbac.tf).
 resource "azurerm_key_vault_key" "runtime_grants" {
@@ -268,7 +276,7 @@ resource "azurerm_key_vault_key" "runtime_grants" {
   curve        = "P-256"
   key_opts     = ["sign", "verify"]
 
-  depends_on = [azurerm_role_assignment.deployer_crypto]
+  depends_on = [time_sleep.deployer_rbac]
 }
 
 resource "azurerm_key_vault_secret" "graph_key" {
@@ -277,7 +285,7 @@ resource "azurerm_key_vault_secret" "graph_key" {
   key_vault_id = azurerm_key_vault.this["platform"].id
   content_type = "Cosmos DB for Apache Gremlin account key"
 
-  depends_on = [azurerm_role_assignment.deployer_secrets]
+  depends_on = [time_sleep.deployer_rbac]
 }
 
 # ── Private endpoints ──

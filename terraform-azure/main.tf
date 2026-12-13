@@ -53,6 +53,9 @@ locals {
   }
 
   workloads = concat(keys(local.function_apps), ["yjs", "agents"])
+
+  # The public host users reach: Front Door, absent in sandbox mode.
+  app_host = one(module.edge[*].endpoint_host_name)
 }
 
 resource "azurerm_resource_group" "this" {
@@ -89,7 +92,7 @@ module "identity" {
   resource_group_name = azurerm_resource_group.this.name
   workloads           = local.workloads
   create_entra_app    = var.create_entra_app
-  spa_redirect_uris   = concat(var.spa_redirect_uris, ["https://${module.edge.endpoint_host_name}/"])
+  spa_redirect_uris   = concat(var.spa_redirect_uris, local.app_host == null ? [] : ["https://${local.app_host}/"])
   tags                = local.tags
 }
 
@@ -102,8 +105,9 @@ module "data" {
   location                   = var.location
   resource_group_name        = azurerm_resource_group.this.name
   serverless                 = var.cosmos_serverless
+  sandbox                    = var.sandbox
   deployer_ip_ranges         = var.deployer_ip_ranges
-  cors_allowed_origins       = concat(["https://${module.edge.endpoint_host_name}"], [for uri in var.spa_redirect_uris : trimsuffix(uri, "/")])
+  cors_allowed_origins       = concat(local.app_host == null ? [] : ["https://${local.app_host}"], [for uri in var.spa_redirect_uris : trimsuffix(uri, "/")])
   private_endpoint_subnet_id = module.network.private_endpoint_subnet_id
   private_dns_zone_ids       = module.network.private_dns_zone_ids
   tags                       = local.tags
@@ -115,6 +119,7 @@ module "realtime" {
   name_prefix         = local.name_prefix
   location            = var.location
   resource_group_name = azurerm_resource_group.this.name
+  sandbox             = var.sandbox
   event_handler_url   = var.web_pubsub_event_handler_url
   tags                = local.tags
 }
@@ -152,11 +157,13 @@ module "compute" {
   session_pool_api_version           = var.session_pool_api_version
   durable_backend                    = var.durable_backend
   durable_task_scheduler_api_version = var.durable_task_scheduler_api_version
+  sandbox                            = var.sandbox
   tags                               = local.tags
 }
 
 module "edge" {
   source = "./modules/edge"
+  count  = var.sandbox ? 0 : 1
 
   name_prefix         = local.name_prefix
   resource_group_name = azurerm_resource_group.this.name
