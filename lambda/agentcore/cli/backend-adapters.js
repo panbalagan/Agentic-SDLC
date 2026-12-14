@@ -1,5 +1,5 @@
 import { credentialProviderForCli, normalizeEndpoint } from '../../shared/agent-auth-contracts.js';
-import { bedrockGatewayUrl } from '../../shared/agent-credential-lease.js';
+import { bedrockGatewayUrl, foundryBaseUrl } from '../../shared/agent-credential-lease.js';
 
 // ── Bedrock gateway ──
 // A gateway that accepts Bedrock InvokeModel requests and authenticates them with a Bearer key
@@ -26,6 +26,35 @@ export const blockedByBedrockGateway = (cli, env = {}) =>
   credentialProviderForCli(cli) === 'bedrock' &&
   !BEDROCK_GATEWAY_CLIS.includes(cli) &&
   Boolean(invocationBedrockGateway(env));
+
+// ── Microsoft Foundry ──
+// Claude models deployed in Microsoft Foundry (FOUNDRY_BASE_URL, Terraform foundry_base_url).
+// The broker leases a Bedrock-slot key as foundry-key material (agent-credential-lease.js), and
+// Keys deliver it under FOUNDRY_API_KEY_ENV. Like the gateway token, it has its own name so it
+// never reads as an Amazon Bedrock key, and only the Claude Code driver maps it to the variable
+// Claude Code reads (ANTHROPIC_FOUNDRY_API_KEY). OpenCode and Codex have no Foundry mode for
+// Claude, so they cannot use the key.
+export const FOUNDRY_API_KEY_ENV = 'AIDLC_FOUNDRY_API_KEY';
+const FOUNDRY_CLIS = Object.freeze(['claude']);
+
+// The Foundry endpoint this invocation's key belongs to. Null when the invocation has no
+// Foundry key (no Foundry configured, or a credential that is not a Foundry key).
+export const invocationFoundry = (env = {}) =>
+  env[FOUNDRY_API_KEY_ENV] ? foundryBaseUrl(env) : null;
+
+// True for a Bedrock CLI that this invocation's Foundry key cannot serve.
+export const blockedByFoundry = (cli, env = {}) =>
+  credentialProviderForCli(cli) === 'bedrock' &&
+  !FOUNDRY_CLIS.includes(cli) &&
+  Boolean(invocationFoundry(env));
+
+// Why a Bedrock CLI cannot use this invocation's key: the endpoint the key belongs to, or null.
+// The values are the capability `unavailableReason` codes the UI explains.
+export const keyEndpointBlock = (cli, env = {}) => {
+  if (blockedByFoundry(cli, env)) return 'microsoft-foundry';
+  if (blockedByBedrockGateway(cli, env)) return 'bedrock-gateway';
+  return null;
+};
 
 export const BEDROCK_BACKEND = Object.freeze({
   id: 'bedrock',

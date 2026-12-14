@@ -141,6 +141,17 @@ locals {
   }
 }
 
+resource "terraform_data" "inference_endpoint_preconditions" {
+  input = { bedrock_gateway_url = var.bedrock_gateway_url, foundry_base_url = var.foundry_base_url }
+
+  lifecycle {
+    precondition {
+      condition     = var.bedrock_gateway_url == "" || var.foundry_base_url == ""
+      error_message = "Set either bedrock_gateway_url or foundry_base_url, not both: a key in the Bedrock slot can belong to only one endpoint."
+    }
+  }
+}
+
 resource "terraform_data" "sso_preconditions" {
   input = var.sso_providers
 
@@ -689,6 +700,7 @@ module "lambda" {
   agent_credential_grant_secret_param_arn  = aws_ssm_parameter.agent_credential_grant_secret.arn
   agent_credential_grant_secret_param_name = aws_ssm_parameter.agent_credential_grant_secret.name
   bedrock_gateway_url                      = var.bedrock_gateway_url
+  foundry_base_url                         = var.foundry_base_url
 
   # Discussions feature
   discussion_locks_table_name      = module.dynamodb.discussion_locks_table_name
@@ -775,6 +787,7 @@ module "api" {
   agentcore_runtime_arn                    = module.agentcore.runtime_arn
   bedrock_region                           = local.bedrock_region
   bedrock_gateway_url                      = var.bedrock_gateway_url
+  foundry_base_url                         = var.foundry_base_url
   agent_credential_grant_secret_param_name = aws_ssm_parameter.agent_credential_grant_secret.name
   v2_executions_table_name                 = module.agentcore.v2_executions_table_name
   environment_registry_table_name          = module.dynamodb.environment_registry_table_name
@@ -893,7 +906,9 @@ module "agentcore" {
   bedrock_region                             = local.bedrock_region
   bedrock_gateway_url                        = var.bedrock_gateway_url
   bedrock_gateway_disable_content_type_guard = var.bedrock_gateway_disable_content_type_guard
-  bedrock_model_aliases                      = var.bedrock_model_aliases
+  foundry_base_url                           = var.foundry_base_url
+  # On Microsoft Foundry the alias targets are deployment names (AIDLC_MODEL_ALIASES either way).
+  bedrock_model_aliases = var.foundry_base_url != "" ? var.foundry_model_deployments : var.bedrock_model_aliases
   # The kiro-cli build shipped in the agentcore image only accepts the "auto"
   # model selector; a concrete model id (e.g. "claude-opus-4.6") is rejected at
   # spawn with `error: Model '...' does not exist. Available models: auto`,

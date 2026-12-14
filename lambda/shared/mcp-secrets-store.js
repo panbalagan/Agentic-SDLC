@@ -9,13 +9,31 @@
 // GET returns set-state only — NEVER a value (no WithDecryption). PUT writes a
 // SecureString; an empty-string value CLEARS (DeleteParameter). The SSM clients +
 // command classes are passed in so each lambda reuses its own configured client.
+//
+// Cloud seam: `store` is either an SSM client (every existing caller) or a secret store from
+// shared/cloud/secret-store.js, which runs the same layout on Azure Key Vault.
 
 import {
+  GetParameterCommand,
   GetParametersByPathCommand,
   PutParameterCommand,
   DeleteParameterCommand,
 } from '@aws-sdk/client-ssm';
 import { SECRET_VAR_NAME } from './mcp-validator.js';
+import { createSsmSecretStore } from './cloud/secret-store.js';
+
+const asSecretStore = (store) =>
+  typeof store?.send === 'function'
+    ? createSsmSecretStore({
+        ssm: store,
+        commands: {
+          GetParameterCommand,
+          GetParametersByPathCommand,
+          PutParameterCommand,
+          DeleteParameterCommand,
+        },
+      })
+    : store;
 
 // The SSM path prefix for a tier's mcp-secrets bag (no trailing slash on the VAR;
 // callers append `/{VAR}`). `base` is like `/{project}/{env}`.
@@ -37,22 +55,10 @@ export const mcpSecretsBase = ({ base, projectId }) => {
 export const listMcpSecrets = async (ssm, { base, projectId }) => {
   const path = mcpSecretsBase({ base, projectId });
   const set = {};
-  let token;
-  do {
-    const res = await ssm.send(
-      new GetParametersByPathCommand({
-        Path: path,
-        WithDecryption: false,
-        MaxResults: 10,
-        NextToken: token,
-      }),
-    );
-    for (const p of res.Parameters || []) {
-      const name = (p.Name || '').slice(path.length + 1); // strip `${path}/`
-      if (name) set[name] = true;
-    }
-    token = res.NextToken;
-  } while (token);
+  for (const parameter of await asSecretStore(ssm).list(path)) {
+    const name = parameter.slice(path.length + 1); // strip `${path}/`
+    if (name) set[name] = true;
+  }
   return { set };
 };
 
@@ -62,6 +68,7 @@ export const listMcpSecrets = async (ssm, { base, projectId }) => {
  * names. Returns { written: string[], cleared: string[], errors: string[] }.
  */
 export const putMcpSecrets = async (ssm, { base, projectId, secrets }) => {
+  const store = asSecretStore(ssm);
   const path = mcpSecretsBase({ base, projectId });
   const written = [];
   const cleared = [];
@@ -75,25 +82,14 @@ export const putMcpSecrets = async (ssm, { base, projectId, secrets }) => {
     const value = typeof rawValue === 'string' ? rawValue : '';
     try {
       if (value.trim() === '') {
-        await ssm.send(new DeleteParameterCommand({ Name: paramName }));
+        // A clear of a not-yet-set secret is a no-op, not an error (the store ignores it).
+        await store.delete(paramName);
         cleared.push(name);
       } else {
-        await ssm.send(
-          new PutParameterCommand({
-            Name: paramName,
-            Value: value,
-            Type: 'SecureString',
-            Overwrite: true,
-          }),
-        );
+        await store.put(paramName, value);
         written.push(name);
       }
     } catch (e) {
-      // A clear of a not-yet-set secret is a no-op, not an error.
-      if (e?.name === 'ParameterNotFound') {
-        cleared.push(name);
-        continue;
-      }
       errors.push(`${name}: ${e.message}`);
     }
   }

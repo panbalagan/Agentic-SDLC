@@ -1,11 +1,13 @@
 import { credentialEnvName, authError } from '../shared/agent-auth-contracts.js';
 import {
   BEDROCK_GATEWAY_KEY_MATERIAL,
+  FOUNDRY_KEY_MATERIAL,
   bedrockGatewayUrl,
+  foundryBaseUrl,
 } from '../shared/agent-credential-lease.js';
 import { listCodexModels } from '../shared/bedrock-models.js';
 import { listMantleModels } from './mantle-models.js';
-import { BEDROCK_GATEWAY_TOKEN_ENV } from './cli/backend-adapters.js';
+import { BEDROCK_GATEWAY_TOKEN_ENV, FOUNDRY_API_KEY_ENV } from './cli/backend-adapters.js';
 
 const assertApiKey = (binding, material) => {
   if (binding.mechanism && binding.mechanism !== 'api-key')
@@ -22,11 +24,13 @@ const assertApiKey = (binding, material) => {
 // gateway-key material a key for the Bedrock gateway it names, delivered as the gateway token.
 // This runtime's own gateway setting (BEDROCK_GATEWAY_URL) has to agree with the lease. A
 // runtime session or environment revision from before a gateway change is refused the key
-// instead of sending it to the endpoint it was started with.
+// instead of sending it to the endpoint it was started with. Microsoft Foundry keys
+// (FOUNDRY_BASE_URL, foundry-key material) follow the same rules and are delivered under
+// FOUNDRY_API_KEY_ENV, which only the Claude Code driver reads.
 export const KEYS_RUNTIME_PROVIDER = Object.freeze({
   id: 'keys',
   modes: Object.freeze(['keys']),
-  controlledEnv: Object.freeze([BEDROCK_GATEWAY_TOKEN_ENV]),
+  controlledEnv: Object.freeze([BEDROCK_GATEWAY_TOKEN_ENV, FOUNDRY_API_KEY_ENV]),
   materials: Object.freeze({
     'api-key': ({ binding, material, env = {} }) => {
       assertApiKey(binding, material);
@@ -35,7 +39,23 @@ export const KEYS_RUNTIME_PROVIDER = Object.freeze({
           'AGENT_AUTH_RUNTIME_UNSUPPORTED',
           'This runtime is configured for a Bedrock gateway and cannot use an Amazon Bedrock API key',
         );
+      if (binding.provider === 'bedrock' && foundryBaseUrl(env))
+        throw authError(
+          'AGENT_AUTH_RUNTIME_UNSUPPORTED',
+          'This runtime is configured for Microsoft Foundry and cannot use an Amazon Bedrock API key',
+        );
       return { env: { [credentialEnvName(binding.provider)]: material.value } };
+    },
+    [FOUNDRY_KEY_MATERIAL]: ({ binding, material, env = {} }) => {
+      assertApiKey(binding, material);
+      if (binding.provider !== 'bedrock')
+        throw authError('AGENT_AUTH_LEASE_INVALID', 'Microsoft Foundry key material is invalid');
+      if (!material.endpoint || material.endpoint !== foundryBaseUrl(env))
+        throw authError(
+          'AGENT_AUTH_RUNTIME_UNSUPPORTED',
+          'This runtime is not configured for the Microsoft Foundry endpoint that the key belongs to',
+        );
+      return { env: { [FOUNDRY_API_KEY_ENV]: material.value } };
     },
     [BEDROCK_GATEWAY_KEY_MATERIAL]: ({ binding, material, env = {} }) => {
       assertApiKey(binding, material);

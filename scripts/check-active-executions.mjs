@@ -30,9 +30,12 @@ const ACTIVATIONS = [
 // sessions still call.
 const DEACTIVATIONS = [{ flag: 'enable_engine_data', variable: 'ENGINE_DATA_FUNCTION' }];
 
-// The runtime environment variable that decides which endpoint a saved
-// credential is accepted for. Setting, changing and removing it all count.
-const REROUTES = [{ flag: 'bedrock_gateway_url', variable: 'BEDROCK_GATEWAY_URL' }];
+// The runtime environment variables that decide which endpoint a saved
+// credential is accepted for. Setting, changing and removing them all count.
+const REROUTES = [
+  { flag: 'bedrock_gateway_url', variable: 'BEDROCK_GATEWAY_URL' },
+  { flag: 'foundry_base_url', variable: 'FOUNDRY_BASE_URL' },
+];
 
 const isRuntime = (change) =>
   change.mode === 'managed' &&

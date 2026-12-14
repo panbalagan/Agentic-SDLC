@@ -16,12 +16,32 @@ export const APPLICATION_CREDENTIAL_ENV = Object.freeze([
   'AWS_SHARED_CREDENTIALS_FILE',
   'AWS_CREDENTIAL_FILE',
   'BOTO_CONFIG',
+  // Azure workload identity (Container Apps / App Service managed identity, the Azure SDK's
+  // environment and workload-identity credentials). On Azure these give the runtime's own
+  // identity, which must never reach an agent CLI or a custom MCP server: without the
+  // IDENTITY_HEADER secret the local token endpoint refuses every request.
+  'IDENTITY_ENDPOINT',
+  'IDENTITY_HEADER',
+  'MSI_ENDPOINT',
+  'MSI_SECRET',
+  'AZURE_CLIENT_ID',
+  'AZURE_TENANT_ID',
+  'AZURE_CLIENT_SECRET',
+  'AZURE_CLIENT_CERTIFICATE_PATH',
+  'AZURE_CLIENT_CERTIFICATE_PASSWORD',
+  'AZURE_CLIENT_SEND_CERTIFICATE_CHAIN',
+  'AZURE_USERNAME',
+  'AZURE_PASSWORD',
+  'AZURE_FEDERATED_TOKEN_FILE',
+  'AZURE_AUTHORITY_HOST',
 ]);
 export const INFERENCE_CREDENTIAL_ENV = Object.freeze([
   'AWS_BEARER_TOKEN_BEDROCK',
   'KIRO_API_KEY',
   'ANTHROPIC_API_KEY',
   'ANTHROPIC_AUTH_TOKEN',
+  'ANTHROPIC_FOUNDRY_API_KEY',
+  'ANTHROPIC_FOUNDRY_AUTH_TOKEN',
   'OPENAI_API_KEY',
   'CODEX_API_KEY',
   'LITELLM_API_KEY',

@@ -1,6 +1,7 @@
 import {
   apiKeyLease,
   bedrockGatewayKeyLease,
+  foundryKeyLease,
   normalizeCredentialLease,
 } from './agent-credential-lease.js';
 import { GetParameterCommand } from '@aws-sdk/client-ssm';
@@ -32,6 +33,18 @@ const isGatewayKey = (binding, lease, bedrockGatewayUrl) =>
   Boolean(bedrockGatewayUrl) &&
   binding.provider === 'bedrock' &&
   lease.material?.type === 'api-key';
+// With Microsoft Foundry (foundryBaseUrl(env)) every Bedrock-slot API key is a Foundry key and
+// leaves the broker the same way: as foundry-key material naming the endpoint, without `value`.
+const isFoundryKey = (binding, lease, foundryBaseUrl) =>
+  Boolean(foundryBaseUrl) && binding.provider === 'bedrock' && lease.material?.type === 'api-key';
+
+// The lease a Bedrock-slot API key leaves the broker as, or null to keep it an Amazon Bedrock key.
+const endpointKeyLease = (binding, lease, { bedrockGatewayUrl, foundryBaseUrl }) => {
+  if (isFoundryKey(binding, lease, foundryBaseUrl)) return foundryKeyLease(lease, foundryBaseUrl);
+  if (isGatewayKey(binding, lease, bedrockGatewayUrl))
+    return bedrockGatewayKeyLease(lease, bedrockGatewayUrl);
+  return null;
+};
 
 export const redeemAgentBinding = async ({
   binding,
@@ -42,12 +55,15 @@ export const redeemAgentBinding = async ({
   adapters = KEY_REDEMPTION_ADAPTERS,
   // The deployment's Bedrock gateway (bedrockGatewayUrl(env)), null without one.
   bedrockGatewayUrl = null,
+  // The deployment's Microsoft Foundry endpoint (foundryBaseUrl(env)), null without one.
+  foundryBaseUrl = null,
 }) => {
+  const endpoints = { bedrockGatewayUrl, foundryBaseUrl };
   if (binding.version !== 2) {
     const value = (await readCredentialBindingValue(ssm, { base, binding, projectId })) || null;
     const lease = apiKeyLease(value);
-    if (isGatewayKey(binding, lease, bedrockGatewayUrl))
-      return { binding, lease: bedrockGatewayKeyLease(lease, bedrockGatewayUrl) };
+    const endpointLease = endpointKeyLease(binding, lease, endpoints);
+    if (endpointLease) return { binding, lease: endpointLease };
     return { binding, value, lease };
   }
   const connection = await repository.getConnection(
@@ -78,8 +94,8 @@ export const redeemAgentBinding = async ({
   // Retired definitions remain redeemable by pinned work.
   const result = await adapter({ ssm, connection, binding });
   const lease = normalizeCredentialLease(result.lease ?? apiKeyLease(result.value));
-  if (isGatewayKey(binding, lease, bedrockGatewayUrl))
-    return { binding, lease: bedrockGatewayKeyLease(lease, bedrockGatewayUrl) };
+  const endpointLease = endpointKeyLease(binding, lease, endpoints);
+  if (endpointLease) return { binding, lease: endpointLease };
   // Keep the v1 value field for already-published key-only runtime sessions.
   return {
     ...result,

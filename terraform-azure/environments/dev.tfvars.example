@@ -1,0 +1,25 @@
+# Copy to dev.tfvars and fill in. Never commit real values.
+
+subscription_id = "00000000-0000-0000-0000-000000000000"
+project_name    = "aidlc"
+environment     = "dev"
+location        = "eastus"
+
+# Public IPs of the machine or CI runner that runs Terraform (Key Vault and data storage deny
+# everything else).
+deployer_ip_ranges = ["203.0.113.10/32"]
+
+# Local frontend development.
+spa_redirect_uris = ["http://localhost:5173/"]
+
+# Claude in Microsoft Foundry. Name deployments after their model IDs, or map them here.
+foundry_base_url = "https://contoso-ai.services.ai.azure.com/anthropic"
+foundry_model_deployments = {
+  opus   = "claude-opus-4-6"
+  sonnet = "claude-sonnet-4-6"
+  haiku  = "claude-haiku-4-5"
+}
+
+tags = {
+  owner = "platform-team"
+}

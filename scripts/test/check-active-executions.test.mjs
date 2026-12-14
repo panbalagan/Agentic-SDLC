@@ -252,6 +252,25 @@ test('refuses turning engine-data off while executions are running, parked or qu
 const routed = (url) => ({ ...BASE_ENV, BEDROCK_GATEWAY_URL: url });
 const ROUTED = routed('https://gateway.example.com');
 
+const FOUNDRY = {
+  ...BASE_ENV,
+  FOUNDRY_BASE_URL: 'https://contoso-ai.services.ai.azure.com/anthropic',
+};
+
+test('setting, changing or removing the Microsoft Foundry endpoint reroutes saved keys', () => {
+  const rerouting = [
+    runtime({ after: FOUNDRY }),
+    runtime({ before: FOUNDRY, after: BASE_ENV }),
+    runtime({
+      before: FOUNDRY,
+      after: { ...BASE_ENV, FOUNDRY_BASE_URL: 'https://other.services.ai.azure.com/anthropic' },
+    }),
+  ];
+  for (const change of rerouting)
+    assert.deepEqual(reroutedFlags(plan(table(), change)), ['foundry_base_url']);
+  assert.deepEqual(reroutedFlags(plan(table(), runtime({ before: FOUNDRY, after: FOUNDRY }))), []);
+});
+
 test('setting, changing or removing the Bedrock gateway reroutes saved keys', () => {
   const rerouting = [
     runtime({ after: ROUTED }),

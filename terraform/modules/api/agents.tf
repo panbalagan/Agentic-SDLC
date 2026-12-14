@@ -75,6 +75,7 @@ module "agents_lambda" {
     AGENTCORE_RUNTIME_ARN         = var.agentcore_runtime_arn
     BEDROCK_REGION                = var.bedrock_region
     BEDROCK_GATEWAY_URL           = var.bedrock_gateway_url
+    FOUNDRY_BASE_URL              = var.foundry_base_url
     ENVIRONMENT_REGISTRY_TABLE    = var.environment_registry_table_name
     RUNTIME_COMPATIBILITY_VERSION = var.runtime_compatibility_version
     # What the core runtime serves: part of the key of a stored capability

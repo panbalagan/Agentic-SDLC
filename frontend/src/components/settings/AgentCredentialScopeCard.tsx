@@ -27,7 +27,7 @@ import { SaveStatusButton, type SaveResult } from '@/components/settings/SaveSta
 import { agentCredentialFormatWarning } from '@/lib/agentCredentialFormat';
 import { queryClient } from '@/lib/queryClient';
 import { qk } from '@/lib/queryKeys';
-import { bedrockGatewayHost, bedrockKeyFieldCopy } from '@/lib/bedrockGateway';
+import { inferenceKeyEndpoint, keyFieldCopyFor } from '@/lib/bedrockGateway';
 
 // Credential storage scopes. Intents pin an opaque binding to one of these;
 // they do not store a separate secret.
@@ -429,9 +429,12 @@ export function AgentCredentialScopeCard({
       : settings?.bedrockBearerTokenSet
         ? 'Using your own Bedrock key'
         : 'Using your own Kiro key';
-  // With a Bedrock gateway the same field holds a gateway key, which only Claude Code can use.
-  const gatewayHost = bedrockGatewayHost(settings?.bedrockGatewayUrl);
-  const bedrockKeyField = bedrockKeyFieldCopy(gatewayHost);
+  // With a Bedrock gateway or Microsoft Foundry the same field holds a gateway key or a Foundry
+  // API key, which only Claude Code can use.
+  const keyEndpoint = inferenceKeyEndpoint(settings);
+  const gatewayHost = keyEndpoint?.host ?? null;
+  const foundryKey = keyEndpoint?.kind === 'foundry';
+  const bedrockKeyField = keyFieldCopyFor(keyEndpoint);
   const fallbackText = (provider: CredentialProvider) => {
     if (scope !== 'space') return null;
     const available =
@@ -566,7 +569,7 @@ export function AgentCredentialScopeCard({
       </div>
     </div>
   );
-  const bedrockShortName = gatewayHost ? 'gateway key' : 'Bedrock key';
+  const bedrockShortName = foundryKey ? 'Foundry key' : gatewayHost ? 'gateway key' : 'Bedrock key';
   const bedrockHelp = `${bedrockKeyField.helpText}${fallbackText('bedrock') ?? ''}`;
   const kiroHelp = `Enables the Kiro CLI.${fallbackText('kiro') ?? ''}`;
 
@@ -642,10 +645,18 @@ export function AgentCredentialScopeCard({
             setNote(null);
           }}
           emptyPlaceholder={
-            gatewayHost ? 'Paste your gateway key' : 'Paste your Bedrock bearer token'
+            foundryKey
+              ? 'Paste your Foundry API key'
+              : gatewayHost
+                ? 'Paste your gateway key'
+                : 'Paste your Bedrock bearer token'
           }
           rotatePlaceholder={
-            gatewayHost ? 'Paste the new gateway key' : 'Paste the new Bedrock bearer token'
+            foundryKey
+              ? 'Paste the new Foundry API key'
+              : gatewayHost
+                ? 'Paste the new gateway key'
+                : 'Paste the new Bedrock bearer token'
           }
           onClear={() => clearSecret('bedrockBearerToken')}
           clearing={clearingSecret === 'bedrockBearerToken'}
@@ -655,7 +666,7 @@ export function AgentCredentialScopeCard({
           warningText={agentCredentialFormatWarning(
             'bedrockBearerToken',
             bearerToken,
-            Boolean(gatewayHost),
+            keyEndpoint?.kind ?? false,
           )}
         />
       ) : (
@@ -685,7 +696,11 @@ export function AgentCredentialScopeCard({
           disabled={busy}
           autoFocus
           helpText={kiroHelp}
-          warningText={agentCredentialFormatWarning('kiroApiKey', kiroApiKey, Boolean(gatewayHost))}
+          warningText={agentCredentialFormatWarning(
+            'kiroApiKey',
+            kiroApiKey,
+            keyEndpoint?.kind ?? false,
+          )}
         />
       ) : (
         keyRow({

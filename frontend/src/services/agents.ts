@@ -74,8 +74,9 @@ export interface RuntimeCliStatus {
    *  too). Absent from older backends, which means enabled. */
   enabled?: boolean;
   /** Set when the CLI is installed and authenticated but still not `available`:
-   *  its key belongs to a Bedrock gateway this CLI cannot reach. */
-  unavailableReason?: 'bedrock-gateway';
+   *  its key belongs to a Bedrock gateway or to Microsoft Foundry, which this CLI
+   *  cannot reach. */
+  unavailableReason?: 'bedrock-gateway' | 'microsoft-foundry';
   credentialSource?: AgentCredentialSource | null;
 }
 
@@ -178,6 +179,9 @@ export interface AgentCredentialStatus {
   /** The Bedrock gateway that Bedrock keys are sent to. Absent when inference
    *  goes to Amazon Bedrock, and from older backends. */
   bedrockGatewayUrl?: string;
+  /** The Microsoft Foundry endpoint that keys in the Bedrock slot are sent to.
+   *  Absent when inference does not go to Foundry, and from older backends. */
+  foundryBaseUrl?: string;
   bedrockBearerTokenSet: boolean;
   kiroApiKeySet: boolean;
 }
@@ -224,6 +228,9 @@ export interface AgentSettings {
   /** The Bedrock gateway that Bedrock keys are sent to. Absent when inference
    *  goes to Amazon Bedrock, and from older backends. */
   bedrockGatewayUrl?: string;
+  /** The Microsoft Foundry endpoint that keys in the Bedrock slot are sent to.
+   *  Absent when inference does not go to Foundry, and from older backends. */
+  foundryBaseUrl?: string;
   /** Platform admins only. Draft and applied SRT settings are independent. */
   sandbox?: SandboxSettings;
   authentication?: AgentAuthenticationView;

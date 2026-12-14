@@ -17,22 +17,31 @@ export function agentCredentialFormatWarning(
   field: AgentCredentialField,
   value: string,
   // With a Bedrock gateway the Bedrock field is labelled Bedrock Gateway Key and takes a
-  // gateway key.
-  bedrockGateway = false,
+  // gateway key; with Microsoft Foundry ('foundry') it is labelled Microsoft Foundry API Key.
+  bedrockGateway: boolean | 'gateway' | 'foundry' = false,
 ): string | null {
+  const endpoint = bedrockGateway === true ? 'gateway' : bedrockGateway || null;
   const trimmed = value.trim();
   if (trimmed === '') return null;
   const looksLikeKiroKey = trimmed.startsWith(KIRO_API_KEY_PREFIX);
   // No warning while someone is still typing the prefix itself ("k", "ks", "ksk").
   const typingPrefix = KIRO_API_KEY_PREFIX.startsWith(trimmed);
   if (field === 'kiroApiKey' && !looksLikeKiroKey && !typingPrefix) {
-    const bedrockField = bedrockGateway
-      ? 'A Bedrock gateway key goes in Bedrock Gateway Key.'
-      : 'An Amazon Bedrock API key goes in Bedrock Bearer Token.';
+    const bedrockField =
+      endpoint === 'foundry'
+        ? 'A Microsoft Foundry API key goes in Microsoft Foundry API Key.'
+        : endpoint === 'gateway'
+          ? 'A Bedrock gateway key goes in Bedrock Gateway Key.'
+          : 'An Amazon Bedrock API key goes in Bedrock Bearer Token.';
     return `This does not look like a Kiro API key, which starts with "${KIRO_API_KEY_PREFIX}" (create one in the Kiro portal). ${bedrockField}`;
   }
   if (field === 'bedrockBearerToken' && looksLikeKiroKey) {
-    const bedrockKey = bedrockGateway ? 'a Bedrock gateway key' : 'an Amazon Bedrock API key';
+    const bedrockKey =
+      endpoint === 'foundry'
+        ? 'a Microsoft Foundry API key'
+        : endpoint === 'gateway'
+          ? 'a Bedrock gateway key'
+          : 'an Amazon Bedrock API key';
     return `This looks like a Kiro API key ("${KIRO_API_KEY_PREFIX}…"). It goes in Kiro API Key; this field takes ${bedrockKey}.`;
   }
   return null;

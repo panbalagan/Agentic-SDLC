@@ -35,3 +35,47 @@ export function bedrockKeyFieldCopy(gatewayHost: string | null) {
 
 /** Why the runtime reports an installed, authenticated CLI as unavailable. */
 export const BEDROCK_GATEWAY_UNAVAILABLE = 'not supported by the Bedrock gateway';
+
+// ── Microsoft Foundry ──
+// A deployment can instead send API-key inference to Claude models in Microsoft Foundry
+// (Terraform `foundry_base_url`). The Bedrock key field then holds a Foundry API key, which,
+// like a gateway key, only Claude Code can use.
+
+/** Wording of the Bedrock key field when it holds a Microsoft Foundry API key. */
+export function foundryKeyFieldCopy(foundryHost: string) {
+  return {
+    label: 'Microsoft Foundry API Key',
+    emptyPlaceholder: 'Enter the Foundry API key',
+    rotatePlaceholder: 'Enter a new key to rotate, or leave blank',
+    helpText: `Sent to Claude in Microsoft Foundry at ${foundryHost}. Enables Claude Code; OpenCode and Codex cannot use a Foundry key.`,
+  };
+}
+
+/** Where a key in the Bedrock field is sent, for labels, placeholders and allowlists. */
+export function inferenceKeyEndpoint(
+  settings?: {
+    bedrockGatewayUrl?: string | null;
+    foundryBaseUrl?: string | null;
+  } | null,
+): { kind: 'foundry' | 'gateway'; host: string } | null {
+  const foundry = bedrockGatewayHost(settings?.foundryBaseUrl);
+  if (foundry) return { kind: 'foundry', host: foundry };
+  const gateway = bedrockGatewayHost(settings?.bedrockGatewayUrl);
+  return gateway ? { kind: 'gateway', host: gateway } : null;
+}
+
+/** Field copy for the Bedrock key slot, whatever endpoint its key belongs to. */
+export function keyFieldCopyFor(endpoint: ReturnType<typeof inferenceKeyEndpoint>) {
+  if (endpoint?.kind === 'foundry') return foundryKeyFieldCopy(endpoint.host);
+  return bedrockKeyFieldCopy(endpoint?.host ?? null);
+}
+
+/** Why the runtime reports an installed, authenticated CLI as unavailable with Foundry. */
+export const MICROSOFT_FOUNDRY_UNAVAILABLE = 'not supported with Microsoft Foundry';
+
+/** Display text for a runtime `unavailableReason`, or null for one this UI does not know. */
+export function keyEndpointUnavailableText(reason?: string | null): string | null {
+  if (reason === 'bedrock-gateway') return BEDROCK_GATEWAY_UNAVAILABLE;
+  if (reason === 'microsoft-foundry') return MICROSOFT_FOUNDRY_UNAVAILABLE;
+  return null;
+}

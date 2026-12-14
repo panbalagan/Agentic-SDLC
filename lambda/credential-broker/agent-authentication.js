@@ -4,7 +4,7 @@ import { SSMClient } from '@aws-sdk/client-ssm';
 import { executionMetaKey } from '../shared/v2-process-keys.js';
 import { assertScopeAvailable } from '../shared/agent-auth-inventory.js';
 import { redeemAgentBinding } from '../shared/agent-auth-redemption.js';
-import { bedrockGatewayUrl } from '../shared/agent-credential-lease.js';
+import { bedrockGatewayUrl, foundryBaseUrl } from '../shared/agent-credential-lease.js';
 import { createAgentConnectionRepository } from '../shared/agent-connection-repository.js';
 import {
   credentialChangeAffects,
@@ -92,8 +92,10 @@ export const authorizeAgentCredentialRequest = async (
         isGrantRetired,
       });
   }
-  // Read before any key: an invalid gateway URL fails the request instead of leasing API keys.
+  // Read before any key: an invalid gateway or Foundry URL fails the request instead of
+  // leasing API keys.
   const gatewayUrl = bedrockGatewayUrl(env);
+  const foundryUrl = foundryBaseUrl(env);
   const invocation =
     !context.renewing &&
     runtimeAuthorityRequired(event, env, { action: 'resolve-agent-credentials' })
@@ -124,6 +126,7 @@ export const authorizeAgentCredentialRequest = async (
             base: env.AGENT_SETTINGS_SSM_PREFIX || '',
             adapters,
             bedrockGatewayUrl: gatewayUrl,
+            foundryBaseUrl: foundryUrl,
           });
         } catch (error) {
           if (!context.isolateDiscoveryFailure(binding)) throw error;

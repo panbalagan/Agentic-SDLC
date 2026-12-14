@@ -207,6 +207,33 @@ variable "bedrock_gateway_url" {
   }
 }
 
+variable "foundry_base_url" {
+  description = "Claude in Microsoft Foundry endpoint, https://<resource>.services.ai.azure.com/anthropic. Empty keeps inference on Amazon Bedrock. When set, every key saved in the Bedrock key slot in Keys mode (platform, space or personal) is a Foundry API key: Claude Code runs in its Microsoft Foundry mode against this endpoint, and OpenCode and Codex are unavailable with a key. Model selections are sent as Foundry deployment names (see foundry_model_deployments). Cannot be combined with bedrock_gateway_url. IAM mode is not affected."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.foundry_base_url == "" || can(regex("^https://[^\\s/?#@:]+(:[0-9]{1,5})?/anthropic/?$", var.foundry_base_url))
+    error_message = "foundry_base_url must be empty or an HTTPS URL ending in /anthropic, such as https://my-resource.services.ai.azure.com/anthropic."
+  }
+}
+
+variable "foundry_model_deployments" {
+  description = "Microsoft Foundry deployment names for the aliases opus, sonnet and haiku, for example { opus = \"claude-opus-4-6\" }. Used instead of bedrock_model_aliases when foundry_base_url is set. Unset aliases default to deployments named after their model IDs (claude-opus-4-6, claude-sonnet-4-6, claude-haiku-4-5); set every alias whose deployment has another name."
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition     = alltrue([for alias in keys(var.foundry_model_deployments) : contains(["opus", "sonnet", "haiku"], alias)])
+    error_message = "foundry_model_deployments keys must be opus, sonnet or haiku."
+  }
+
+  validation {
+    condition     = alltrue([for name in values(var.foundry_model_deployments) : can(regex("^[^\\s]+$", name))])
+    error_message = "foundry_model_deployments values must be non-empty deployment names without whitespace."
+  }
+}
+
 variable "bedrock_gateway_disable_content_type_guard" {
   description = "Set true only when the Bedrock gateway changes the Content-Type of streamed responses. Claude Code then skips its check that a stream is application/vnd.amazon.eventstream (CLAUDE_CODE_DISABLE_BEDROCK_CONTENT_TYPE_GUARD). Prefer a gateway that forwards the header unchanged. Ignored without bedrock_gateway_url."
   type        = bool

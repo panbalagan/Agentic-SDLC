@@ -141,6 +141,12 @@ variable "bedrock_gateway_url" {
   default     = ""
 }
 
+variable "foundry_base_url" {
+  description = "Claude in Microsoft Foundry endpoint the Claude CLI sends API-key inference to (FOUNDRY_BASE_URL). Empty keeps Amazon Bedrock"
+  type        = string
+  default     = ""
+}
+
 variable "bedrock_gateway_disable_content_type_guard" {
   description = "Skip Claude Code's Content-Type check on streams from the Bedrock gateway"
   type        = bool

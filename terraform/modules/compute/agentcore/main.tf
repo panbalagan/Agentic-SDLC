@@ -880,6 +880,8 @@ locals {
     BEDROCK_GATEWAY_URL = var.bedrock_gateway_url
     } : {}, var.bedrock_gateway_url != "" && var.bedrock_gateway_disable_content_type_guard ? {
     BEDROCK_GATEWAY_DISABLE_CONTENT_TYPE_GUARD = "true"
+    } : {}, var.foundry_base_url != "" ? {
+    FOUNDRY_BASE_URL = var.foundry_base_url
     } : {}, length(var.bedrock_model_aliases) > 0 ? {
     AIDLC_MODEL_ALIASES = jsonencode(var.bedrock_model_aliases)
   } : {})

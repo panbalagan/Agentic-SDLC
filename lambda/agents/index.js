@@ -131,10 +131,15 @@ const lambda = new LambdaClient({
   requestHandler: { connectionTimeout: 2_000, requestTimeout: 3_000 },
 });
 const capabilitiesStore = createCapabilitiesStore({ ddb });
-// The Bedrock gateway that API-key inference is sent to (Terraform bedrock_gateway_url). The
-// credential views report it so a Bedrock key is entered and described as a gateway key.
-const bedrockGatewayView = () =>
-  process.env.BEDROCK_GATEWAY_URL ? { bedrockGatewayUrl: process.env.BEDROCK_GATEWAY_URL } : {};
+// The Bedrock gateway or Microsoft Foundry endpoint that API-key inference is sent to
+// (Terraform bedrock_gateway_url / foundry_base_url). The credential views report it so a key
+// in the Bedrock slot is entered and described as a gateway key or a Foundry API key.
+const bedrockGatewayView = () => ({
+  ...(process.env.BEDROCK_GATEWAY_URL
+    ? { bedrockGatewayUrl: process.env.BEDROCK_GATEWAY_URL }
+    : {}),
+  ...(process.env.FOUNDRY_BASE_URL ? { foundryBaseUrl: process.env.FOUNDRY_BASE_URL } : {}),
+});
 // The AWS Price List API only serves us-east-1 / ap-south-1 — pin to the nearest.
 const pricing = new PricingClient({
   region: (process.env.AWS_REGION || '').startsWith('ap-') ? 'ap-south-1' : 'us-east-1',

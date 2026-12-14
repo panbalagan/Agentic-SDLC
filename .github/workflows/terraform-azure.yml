@@ -1,0 +1,48 @@
+name: Terraform Validate (Azure)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'terraform-azure/**'
+      - '.github/workflows/terraform-azure.yml'
+  pull_request:
+    paths:
+      - 'terraform-azure/**'
+      - '.github/workflows/terraform-azure.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-azure-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: terraform-azure
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: '1.15.0'
+
+      - name: Terraform fmt
+        run: terraform fmt -check -recursive
+
+      # No backend and no credentials: init downloads the providers, validate checks every
+      # resource against their schemas.
+      - name: Terraform init
+        run: terraform init -backend=false -input=false
+
+      - name: Terraform validate
+        run: terraform validate

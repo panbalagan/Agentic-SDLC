@@ -94,6 +94,12 @@ export const RESERVED_MCP_ENV_KEYS = new Set([
   'ANTHROPIC_BEDROCK_BASE_URL',
   'CLAUDE_CODE_SKIP_BEDROCK_AUTH',
   'CLAUDE_CODE_DISABLE_BEDROCK_CONTENT_TYPE_GUARD',
+  // Microsoft Foundry routing the Claude driver sets (the key itself is an inference
+  // credential above). A ref named like these could send the run's key to another endpoint.
+  'CLAUDE_CODE_USE_FOUNDRY',
+  'ANTHROPIC_FOUNDRY_BASE_URL',
+  'ANTHROPIC_FOUNDRY_RESOURCE',
+  'FOUNDRY_BASE_URL',
   'ANTHROPIC_DEFAULT_OPUS_MODEL',
   'ANTHROPIC_DEFAULT_SONNET_MODEL',
   'ANTHROPIC_DEFAULT_HAIKU_MODEL',

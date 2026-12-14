@@ -226,6 +226,12 @@ variable "bedrock_gateway_url" {
   default     = ""
 }
 
+variable "foundry_base_url" {
+  description = "Microsoft Foundry endpoint that API-key inference is sent to. The agents Lambda reports it in agent settings so the UI can label keys as Foundry API keys. Empty when inference does not go to Foundry"
+  type        = string
+  default     = ""
+}
+
 variable "environment_registry_table_name" {
   description = "Managed environment registry table used to resolve project runtime targets"
   type        = string
