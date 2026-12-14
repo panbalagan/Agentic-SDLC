@@ -66,12 +66,16 @@ resource "azurerm_container_app_environment" "this" {
   }
 
   # Custom container session pools need an environment with workload profiles; this dedicated
-  # profile scales from zero and is there for pool sizes beyond the consumption profile.
-  workload_profile {
-    name                  = "agents"
-    workload_profile_type = "D4"
-    minimum_count         = 0
-    maximum_count         = var.agent_sessions.workload_max_size
+  # profile scales from zero and is there for pool sizes beyond the consumption profile. Left
+  # out in sandbox mode: any dedicated profile adds the Dedicated plan management fee by the hour.
+  dynamic "workload_profile" {
+    for_each = var.sandbox ? [] : ["agents"]
+    content {
+      name                  = workload_profile.value
+      workload_profile_type = "D4"
+      minimum_count         = 0
+      maximum_count         = var.agent_sessions.workload_max_size
+    }
   }
 
   tags = var.tags

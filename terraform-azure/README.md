@@ -58,7 +58,7 @@ After the first apply:
 
 The **Azure Sandbox** workflow (`.github/workflows/azure-sandbox.yml`) deploys this stack with `sandbox = true` into a test subscription, so the Azure services can be tried for little money and removed again.
 
-Sandbox mode leaves out Front Door, whose base fee is the largest idle cost, and calls the function apps and the Yjs app on their own URLs (output `function_apps`, `yjs_url`). It also uses Web PubSub Free and Container Registry Basic, and scales the Yjs app to zero. Key Vault and data storage accept public networks so that CI runners can write to them; they still require Entra ID, and shared keys stay disabled. Never put real data in a sandbox.
+Sandbox mode leaves out Front Door, whose base fee is the largest idle cost, and calls the function apps and the Yjs app on their own URLs (output `function_apps`, `yjs_url`). It also uses Web PubSub Free and Container Registry Basic, scales the Yjs app to zero, and leaves out the dedicated workload profile, whose plan management fee is charged by the hour. Key Vault and data storage accept public networks so that CI runners can write to them; they still require Entra ID, and shared keys stay disabled. Never put real data in a sandbox.
 
 **One-time setup** (about five minutes). Run this in [Azure Cloud Shell](https://shell.azure.com) (Bash) or anywhere with the Azure CLI, signed in as someone who can create app registrations and assign Owner on the subscription:
 
@@ -72,7 +72,9 @@ The script registers the resource providers, creates a state storage account, an
 
 **Run it.** In **Actions → Azure Sandbox → Run workflow**, pick `plan`, then `apply`. The job summary shows the plan and, after apply, the outputs. Pick `destroy` when you are done. To require an approval before each run, add reviewers to the `azure-sandbox` environment in **Settings → Environments**.
 
-**Optional variables:** `FOUNDRY_BASE_URL` sets the agents' Foundry endpoint. `AZURE_CREATE_ENTRA_APP = true` creates the platform's Entra app too; the sandbox identity then also needs the Microsoft Graph application permission `Application.ReadWrite.OwnedBy` with admin consent.
+**Cost.** With nothing running, a sandbox still pays by the hour for its NAT gateway and five private endpoints. Agent sessions run on dedicated E16 instances (16 vCPU, 128 GiB) that are billed while any session is active or kept ready, and an idle session lives until `agent_sessions.cooldown_seconds` (one hour by default) runs out. Destroy the sandbox at the end of each test day. A Visual Studio subscription stops its resources when the monthly credit runs out instead of billing a card, unless you remove its spending limit.
+
+**Optional variables:** `FOUNDRY_BASE_URL` sets the agents' Foundry endpoint. Claude models in Foundry need a subscription that can buy them through Azure Marketplace, so the Foundry resource may have to come from another subscription than the sandbox; see [Microsoft Foundry](../docs/using-the-platform/microsoft-foundry.md). `AZURE_CREATE_ENTRA_APP = true` creates the platform's Entra app too; the sandbox identity then also needs the Microsoft Graph application permission `Application.ReadWrite.OwnedBy` with admin consent.
 
 ## Validation status
 

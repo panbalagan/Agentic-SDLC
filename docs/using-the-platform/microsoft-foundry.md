@@ -17,6 +17,8 @@ The setting follows the same contract as the [Bedrock gateway](bedrock-gateway.m
 
 **Authentication mode.** Foundry is used in **Keys** mode only. In [IAM mode](bedrock-iam.md) the setting has no effect.
 
+**Azure subscription.** Claude models in Foundry are sold through Azure Marketplace, so the Foundry resource needs a subscription that can buy them: Microsoft documents an Enterprise Agreement (EA) or Microsoft Customer Agreement for enterprise (MCA-E) subscription. Free trial, student, Visual Studio credit and other credit-only subscriptions cannot deploy Claude models. The Foundry resource can live in a different subscription, tenant or cloud from the platform; the platform needs only its endpoint and an API key.
+
 **In the Microsoft Foundry portal:**
 
 1. Create or pick a Foundry resource in a region that offers Claude models. Note the resource name.
